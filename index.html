@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LeadFlow CRM</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+
+:root{
+  --bg:#070710;
+  --surface:#111118;
+  --surface2:#18181f;
+  --border:#2a2a38;
+  --accent:#00e5a0;
+  --text:#f5f5ff;
+  --muted:#7a7a95;
+}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'DM Mono', monospace;
+  min-height:100vh;
+}
+
+body.light{
+  background:#f5f5f5;
+  color:#111;
+}
+
+header{
+  height:70px;
+  border-bottom:1px solid var(--border);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:0 30px;
+}
+
+.logo{
+  font-family:'Syne', sans-serif;
+  font-size:32px;
+  font-weight:800;
+}
+
+.logo span{color:var(--accent)}
+
+.container{padding:25px}
+
+.topbar{
+  display:flex;
+  gap:15px;
+  margin-bottom:20px;
+}
+
+.search{flex:1}
+
+.search input{
+  width:100%;
+  padding:14px;
+  border-radius:10px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  color:white;
+}
+
+.btn{
+  border:none;
+  background:var(--accent);
+  color:black;
+  padding:14px 18px;
+  border-radius:10px;
+  cursor:pointer;
+  font-weight:bold;
+}
+
+.btn-dark{background:var(--surface2);color:white}
+
+.dashboard{
+  display:grid;
+  grid-template-columns:250px 1fr;
+  gap:20px;
+}
+
+.card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:20px;
+}
+
+.card h2{font-size:36px}
+
+.card p{color:var(--muted)}
+
+.table-wrap{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:14px;
+  overflow:auto;
+}
+
+table{width:100%;border-collapse:collapse}
+
+th,td{
+  padding:16px;
+  border-bottom:1px solid var(--border);
+  text-align:left;
+}
+
+.status{
+  padding:6px 12px;
+  border-radius:30px;
+  font-size:12px;
+}
+
+.new{background:rgba(0,229,160,0.1);color:#00e5a0}
+.contacted{background:rgba(245,166,35,0.1);color:#f5a623}
+.converted{background:rgba(124,92,252,0.1);color:#7c5cfc}
+
+.icon-btn{
+  border:none;
+  background:var(--surface2);
+  color:white;
+  padding:8px;
+  border-radius:8px;
+  cursor:pointer;
+}
+
+.modal{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.7);
+  display:none;
+  justify-content:center;
+  align-items:center;
+}
+
+.modal-content{
+  background:var(--surface);
+  width:450px;
+  padding:25px;
+  border-radius:16px;
+}
+
+.form-group{margin-bottom:15px}
+
+input,select,textarea{
+  width:100%;
+  padding:12px;
+  border-radius:8px;
+  border:1px solid var(--border);
+  background:var(--bg);
+  color:white;
+}
+
+.toast{
+  position:fixed;
+  bottom:20px;
+  right:20px;
+  background:var(--accent);
+  padding:12px 18px;
+  border-radius:10px;
+  display:none;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">Lead<span>Flow</span></div>
+  <div>
+    <button class="btn btn-dark" onclick="toggleTheme()">🌙</button>
+    <button class="btn" onclick="exportCSV()">Export CSV</button>
+  </div>
+</header>
+
+<div class="container">
+
+<div class="topbar">
+  <div class="search">
+    <input id="searchInput" oninput="renderTable()" placeholder="Search leads...">
+  </div>
+  <button class="btn" onclick="openModal()">+ Add Lead</button>
+</div>
+
+<div class="dashboard">
+
+<div>
+  <div class="card"><h2 id="totalCount">0</h2><p>Total</p></div>
+  <div class="card"><h2 id="newCount">0</h2><p>New</p></div>
+  <div class="card"><h2 id="contactedCount">0</h2><p>Contacted</p></div>
+  <div class="card"><h2 id="convertedCount">0</h2><p>Converted</p></div>
+</div>
+
+<div>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Name</th><th>Email</th><th>Source</th><th>Status</th><th>Notes</th><th>Actions</th>
+</tr>
+</thead>
+<tbody id="tableBody"></tbody>
+</table>
+</div>
+
+</div>
+
+</div>
+</div>
+
+<!-- MODAL -->
+<div class="modal" id="modal">
+<div class="modal-content">
+
+<h2 id="modalTitle">Add Lead</h2>
+
+<div class="form-group"><input id="name" placeholder="Name"></div>
+<div class="form-group"><input id="email" placeholder="Email"></div>
+<div class="form-group"><input id="source" placeholder="Source"></div>
+
+<div class="form-group">
+<select id="status">
+<option value="new">New</option>
+<option value="contacted">Contacted</option>
+<option value="converted">Converted</option>
+</select>
+</div>
+
+<div class="form-group">
+<textarea id="notes" placeholder="Notes"></textarea>
+</div>
+
+<button class="btn" onclick="saveLead()">Save</button>
+<button class="btn btn-dark" onclick="closeModal()">Cancel</button>
+
+</div>
+</div>
+
+<div class="toast" id="toast">Saved!</div>
+
+<script>
+let leads = JSON.parse(localStorage.getItem("crmLeads")) || [];
+
+let editId = null;
+
+if(leads.length === 0){
+leads = [
+{ id:1,name:"Sarah Chen",email:"sarah@example.com",source:"LinkedIn",status:"new",notes:"Demo" },
+{ id:2,name:"Marcus Johnson",email:"marcus@example.com",source:"Website",status:"contacted",notes:"Follow up" },
+{ id:3,name:"Priya Sharma",email:"priya@example.com",source:"Referral",status:"converted",notes:"Client" }
+];
+}
+
+function saveLocal(){
+localStorage.setItem("crmLeads", JSON.stringify(leads));
+}
+
+function renderTable(){
+
+const q = document.getElementById("searchInput").value.toLowerCase();
+
+const filtered = leads.filter(l =>
+l.name.toLowerCase().includes(q) ||
+l.email.toLowerCase().includes(q) ||
+l.source.toLowerCase().includes(q)
+);
+
+document.getElementById("tableBody").innerHTML =
+filtered.map(l => `
+<tr>
+<td>${l.name}</td>
+<td>${l.email}</td>
+<td>${l.source}</td>
+<td>
+<select onchange="changeStatus(${l.id},this.value)">
+<option value="new" ${l.status==="new"?"selected":""}>New</option>
+<option value="contacted" ${l.status==="contacted"?"selected":""}>Contacted</option>
+<option value="converted" ${l.status==="converted"?"selected":""}>Converted</option>
+</select>
+</td>
+<td>${l.notes}</td>
+<td>
+<button onclick="editLead(${l.id})">✏</button>
+<button onclick="deleteLead(${l.id})">🗑</button>
+</td>
+</tr>
+`).join("");
+
+updateStats();
+}
+
+function updateStats(){
+document.getElementById("totalCount").textContent = leads.length;
+document.getElementById("newCount").textContent = leads.filter(l=>l.status==="new").length;
+document.getElementById("contactedCount").textContent = leads.filter(l=>l.status==="contacted").length;
+document.getElementById("convertedCount").textContent = leads.filter(l=>l.status==="converted").length;
+}
+
+function openModal(){
+document.getElementById("modal").style.display="flex";
+}
+
+function closeModal(){
+document.getElementById("modal").style.display="none";
+editId=null;
+}
+
+function saveLead(){
+
+const name=document.getElementById("name").value;
+const email=document.getElementById("email").value;
+const source=document.getElementById("source").value;
+const status=document.getElementById("status").value;
+const notes=document.getElementById("notes").value;
+
+if(!name||!email||!source){
+alert("Fill all fields");
+return;
+}
+
+if(editId){
+let l=leads.find(x=>x.id===editId);
+l.name=name;
+l.email=email;
+l.source=source;
+l.status=status;
+l.notes=notes;
+}else{
+leads.push({id:Date.now(),name,email,source,status,notes});
+}
+
+saveLocal();
+renderTable();
+closeModal();
+showToast();
+}
+
+function editLead(id){
+let l=leads.find(x=>x.id===id);
+editId=id;
+
+document.getElementById("name").value=l.name;
+document.getElementById("email").value=l.email;
+document.getElementById("source").value=l.source;
+document.getElementById("status").value=l.status;
+document.getElementById("notes").value=l.notes;
+
+openModal();
+}
+
+function deleteLead(id){
+leads=leads.filter(l=>l.id!==id);
+saveLocal();
+renderTable();
+}
+
+function changeStatus(id,val){
+leads.find(l=>l.id===id).status=val;
+saveLocal();
+renderTable();
+}
+
+function toggleTheme(){
+document.body.classList.toggle("light");
+}
+
+function exportCSV(){
+let csv="Name,Email,Source,Status,Notes\n";
+leads.forEach(l=>{
+csv+=`${l.name},${l.email},${l.source},${l.status},${l.notes}\n`;
+});
+
+const blob=new Blob([csv],{type:"text/csv"});
+const a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download="leads.csv";
+a.click();
+}
+
+function showToast(){
+const t=document.getElementById("toast");
+t.style.display="block";
+setTimeout(()=>t.style.display="none",2000);
+}
+
+renderTable();
+</script>
+
+</body>
+</html>
